@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HSN/SAC Code Finder — KarobarSaathi</title>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem;color:#111;background:#fafafa}
+h1{font-size:1.8rem}p.sub{color:#555}
+input{width:100%;padding:.8rem;border:1px solid #ccc;border-radius:8px;font-size:1rem;margin-top:1rem;box-sizing:border-box}
+.item{background:#fff;border:1px solid #e5e5e5;border-radius:10px;padding:.8rem 1rem;margin-top:.5rem;display:flex;justify-content:space-between;gap:1rem}
+.item .code{font-family:monospace;font-size:.85rem;white-space:nowrap}
+.item .nm{font-weight:600}
+footer{margin-top:2rem;padding-top:1rem;border-top:1px solid #ddd;font-size:.85rem;color:#555}
+footer a{color:#2563eb}
+.empty{color:#888;padding:1rem 0}
+</style>
+</head>
+<body>
+<h1>HSN/SAC Code Finder</h1>
+<p class="sub">Search HSN and SAC codes with GST rates for Indian invoicing. Free, offline-capable, no signup.</p>
+<input id="q" placeholder="e.g. mobile, furniture, software, 4820" autocomplete="off">
+<div id="list"></div>
+<footer>
+<p>For more useful tools like this, visit our website.</p>
+<p><strong>KarobarSaathi</strong> — <a href="https://karobarsaathi.co.in">karobarsaathi.co.in</a></p>
+<p>Reference data only — verify HSN/SAC classification and GST rate with current CBIC notifications before filing.</p>
+</footer>
+<script>
+const PRODUCTS=[
+  {
+    "slug": "mobile-phones",
+    "name": "Mobile Phones",
+    "hsn": "8517",
+    "sac": "8517",
+    "gstRate": 18,
+    "description": "GST rate for Mobile Phones — 18% under HSN/SAC 8517",
+    "notes": [
+      "Mobile phones attract 18% GST under HSN 8517. Accessories bundled in the same invoice may attract a different HSN/rate — bill them on separate lines if classification differs. Repair services use SAC codes, not HSN."
+    ]
+  },
+  {
+    "slug": "laptops",
+    "name": "Laptops",
+    "hsn": "8471",
+    "sac": "8471",
+    "gstRate": 18,
+    "description": "GST rate for Laptops — 18% under HSN/SAC 8471",
+    "notes": [
+      "Laptops and computers attract 18% GST under HSN 8471. Tablets follow the same chapter. Software bundled with hardware may need separate treatment — check invoice line items."
+    ]
+  },
+  {
+    "slug": "electronics",
+    "name": "Electronics",
+    "hsn": "85",
+    "sac": "85",
+    "gstRate": 18,
+    "description": "GST rate for Electronics — 18% under HSN/SAC 85",
+    "notes": [
+      "Consumer electronics generally attract 18% GST, but the exact rate depends on the HSN chapter — verify per product on the CBIC rate finder as electronics rates have been amended multiple times."
+    ]
+  },
+  {
+    "slug": "grocery",
+    "name": "Grocery",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 5,
+    "description": "GST rate for Grocery — 5% under HSN/SAC applicable code",
+    "notes": [
+      "Grocery products span multiple HSN chapters — food grains 5%, packaged snacks 5-18%, beverages 28% for aerated drinks. The rate depends on the specific product category — verify per item on the CBIC rate finder. Fresh produce sold loose may be exempt."
+    ]
+  },
+  {
+    "slug": "restaurant-food",
+    "name": "Restaurant Food",
+    "hsn": "9963",
+    "sac": "9963",
+    "gstRate": 5,
+    "description": "GST rate for Restaurant Food — 5% under HSN/SAC 9963",
+    "notes": [
+      "Restaurant service (including takeaway) attracts 5% GST without ITC. Standalone packaged food supply is treated differently — check whether you bill as restaurant service or goods."
+    ]
+  },
+  {
+    "slug": "clothing",
+    "name": "Clothing",
+    "hsn": "6109",
+    "sac": "6109",
+    "gstRate": 5,
+    "description": "GST rate for Clothing — 5% under HSN/SAC 6109",
+    "notes": [
+      "Readymade garments attract 5% GST up to Rs.1000 per piece and 12% above Rs.1000. Price threshold applies per piece."
+    ]
+  },
+  {
+    "slug": "jewelry",
+    "name": "Jewelry",
+    "hsn": "7113",
+    "sac": "7113",
+    "gstRate": 3,
+    "description": "GST rate for Jewelry — 3% under HSN/SAC 7113",
+    "notes": [
+      "Jewellery attracts 3% GST on the total invoice value including making charges when billed as one item. Making charges shown as a separate line may attract 5%. Keep itemised invoices for clarity."
+    ]
+  },
+  {
+    "slug": "books",
+    "name": "Books",
+    "hsn": "4901",
+    "sac": "4901",
+    "gstRate": 0,
+    "description": "GST rate for Books — 0% under HSN/SAC 4901",
+    "notes": [
+      "Books (including e-books with ISBN) are generally exempt/nil-rated under GST — check the current exemption notification on cbic.gov.in as exemptions can be amended."
+    ]
+  },
+  {
+    "slug": "medicine",
+    "name": "Medicine",
+    "hsn": "3004",
+    "sac": "3004",
+    "gstRate": 12,
+    "description": "GST rate for Medicine — 12% under HSN/SAC 3004",
+    "notes": [
+      "GST on medicines varies by formulation: most essential medicines attract 5%, some life-saving drugs are nil/exempt, others 12% or 18%. Rate depends on the exact drug — verify per product on the CBIC rate finder."
+    ]
+  },
+  {
+    "slug": "real-estate",
+    "name": "Real Estate",
+    "hsn": "9972",
+    "sac": "9972",
+    "gstRate": 1,
+    "description": "GST rate for Real Estate — 1% under HSN/SAC 9972",
+    "notes": [
+      "Under-construction residential property attracts 5% GST without ITC (or 18% with ITC). Completed properties with occupancy certificate are generally outside GST. Commercial property differs — consult a CA."
+    ]
+  },
+  {
+    "slug": "gold",
+    "name": "Gold",
+    "hsn": "7108",
+    "sac": "7108",
+    "gstRate": 3,
+    "description": "GST rate for Gold — 3% under HSN/SAC 7108",
+    "notes": [
+      "Gold attracts 3% GST. Jewellery making charges may attract a separate 5% GST if billed separately from the gold value. Hallmarking charges are generally 5%. Verify current rates on cbic.gov.in."
+    ]
+  },
+  {
+    "slug": "silver",
+    "name": "Silver",
+    "hsn": "7106",
+    "sac": "7106",
+    "gstRate": 3,
+    "description": "GST rate for Silver — 3% under HSN/SAC 7106",
+    "notes": [
+      "Silver attracts 3% GST, same as gold. Silver coins and bars may have different treatment depending on product form — confirm HSN and rate before invoicing."
+    ]
+  },
+  {
+    "slug": "furniture",
+    "name": "Furniture",
+    "hsn": "9403",
+    "sac": "9403",
+    "gstRate": 18,
+    "description": "GST rate for Furniture — 18% under HSN/SAC 9403",
+    "notes": [
+      "Furniture attracts 18% GST under HSN 94. Verify the sub-heading for your material type."
+    ]
+  },
+  {
+    "slug": "toys",
+    "name": "Toys",
+    "hsn": "9503",
+    "sac": "9503",
+    "gstRate": 18,
+    "description": "GST rate for Toys — 18% under HSN/SAC 9503",
+    "notes": [
+      "Toys attract 12% GST under HSN 95 for most items. Electronic toys may attract 18% — the distinction depends on whether the item is predominantly electronic or mechanical."
+    ]
+  },
+  {
+    "slug": "software",
+    "name": "Software",
+    "hsn": "9983",
+    "sac": "9983",
+    "gstRate": 18,
+    "description": "GST rate for Software — 18% under HSN/SAC 9983",
+    "notes": [
+      "Custom software development and SaaS subscriptions attract 18% GST under SAC 9983/9973. Downloadable software is treated as goods (HSN 8523) at 18%."
+    ]
+  },
+  {
+    "slug": "freelance-services",
+    "name": "Freelance Services",
+    "hsn": "9983",
+    "sac": "9983",
+    "gstRate": 18,
+    "description": "GST rate for Freelance Services — 18% under HSN/SAC 9983",
+    "notes": [
+      "Freelance professional services (design, writing, consulting, development) attract 18% GST under SAC 9983/9972. Below the registration threshold you may not need to charge GST."
+    ]
+  },
+  {
+    "slug": "digital-products",
+    "name": "Digital Products",
+    "hsn": "9983",
+    "sac": "9983",
+    "gstRate": 18,
+    "metaTitle": "Digital Products GST Rate 18% — HSN 9983 & Invoice Format",
+    "metaDescription": "Digital products attract 18% GST under HSN/SAC 9983. Check the correct code, CGST/SGST/IGST split and get a ready invoice format — free calculator included.",
+    "description": "GST rate for Digital Products — 18% under HSN/SAC 9983",
+    "notes": [
+      "E-books, online courses, templates and digital downloads attract 18% GST. Sales to foreign buyers may qualify as export of services — verify place-of-supply rules."
+    ]
+  },
+  {
+    "slug": "handmade-goods",
+    "name": "Handmade Goods",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 5,
+    "description": "GST rate for Handmade Goods — 5% under HSN/SAC applicable code",
+    "notes": [
+      "Handicraft goods generally attract 5% GST (some nil-rated). Keep proof of artisan work if claiming the concessional rate."
+    ]
+  },
+  {
+    "slug": "agricultural-products",
+    "name": "Agricultural Products",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 0,
+    "description": "GST rate for Agricultural Products — 0% under HSN/SAC applicable code",
+    "notes": [
+      "Most fresh farm produce sold by farmers is GST-exempt. Processed or packaged agri products may attract 5% or 12% depending on processing level."
+    ]
+  },
+  {
+    "slug": "textiles",
+    "name": "Textiles",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 5,
+    "description": "GST rate for Textiles — 5% under HSN/SAC applicable code",
+    "notes": [
+      "Textile GST varies widely: most fabrics 5%, garments above Rs.1000 per piece 12%, some synthetics differ. Textile rates are among the most amended — verify exact HSN."
+    ]
+  },
+  {
+    "slug": "footwear",
+    "name": "Footwear",
+    "hsn": "6401",
+    "sac": "6401",
+    "gstRate": 5,
+    "description": "GST rate for Footwear — 5% under HSN/SAC 6401",
+    "notes": [
+      "Footwear under Rs.500 per pair attracts 5% GST; at Rs.500 and above, 18%. The price threshold determines the rate."
+    ]
+  },
+  {
+    "slug": "cosmetics",
+    "name": "Cosmetics",
+    "hsn": "3304",
+    "sac": "3304",
+    "gstRate": 18,
+    "description": "GST rate for Cosmetics — 18% under HSN/SAC 3304",
+    "notes": [
+      "Cosmetics and beauty products attract 18% GST under HSN 33 — separate from salon services which use SAC codes."
+    ]
+  },
+  {
+    "slug": "hardware",
+    "name": "Hardware",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Hardware — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Hardware products span multiple HSN chapters (tools 82, fasteners 73, electrical 85) with rates from 12% to 18%. The correct rate depends on the specific product — verify HSN per item."
+    ]
+  },
+  {
+    "slug": "stationery",
+    "name": "Stationery",
+    "hsn": "4820",
+    "sac": "4820",
+    "gstRate": 12,
+    "description": "GST rate for Stationery — 12% under HSN/SAC 4820",
+    "metaTitle": "Stationery GST Rate 12% — SAC 4820, Free Invoice Format (2026)",
+    "metaDescription": "Stationery attracts 12% GST under SAC/HSN 4820. Get the CGST/SGST/IGST split, a free downloadable GST invoice format and a GST calculator for stationery shops.",
+    "notes": [
+      "Stationery items generally attract 12% GST under HSN 96, though some paper products may differ. Books are exempt but stationery is not — do not confuse the two on invoices."
+    ]
+  },
+  {
+    "slug": "bakery-items",
+    "name": "Bakery Items",
+    "hsn": "1905",
+    "sac": "1905",
+    "gstRate": 18,
+    "metaTitle": "Bakery Items GST Rate 18% — HSN 1905, Free Invoice Format (2026)",
+    "metaDescription": "Bakery items attract 18% GST under HSN 1905. Check the code, CGST/SGST/IGST split, download a free GST invoice format and use the GST calculator.",
+    "description": "GST rate for Bakery Items — 18% under HSN/SAC 1905",
+    "notes": [
+      "Bakery products attract 18% GST when sold as packaged goods. Bread sold loose may be exempt in some interpretations — the distinction depends on packaging and sale format. Verify current rules."
+    ]
+  },
+  {
+    "slug": "catering",
+    "name": "Catering",
+    "hsn": "9963",
+    "sac": "9963",
+    "gstRate": 18,
+    "description": "GST rate for Catering — 18% under HSN/SAC 9963",
+    "notes": [
+      "Outdoor catering attracts 18% GST under SAC 9963. On-premise restaurant dining attracts 5% without ITC — location determines which applies."
+    ]
+  },
+  {
+    "slug": "transport",
+    "name": "Transport",
+    "hsn": "9965",
+    "sac": "9965",
+    "gstRate": 18,
+    "description": "GST rate for Transport — 18% under HSN/SAC 9965",
+    "notes": [
+      "Road goods transport attracts 5% GST without ITC (or 12%/18% with ITC for GTA operators). Passenger transport is largely exempt."
+    ]
+  },
+  {
+    "slug": "logistics",
+    "name": "Logistics",
+    "hsn": "9965",
+    "sac": "9965",
+    "gstRate": 18,
+    "description": "GST rate for Logistics — 18% under HSN/SAC 9965",
+    "notes": [
+      "Logistics and warehousing attract 18% GST under SAC 9967/9968. Transport legs may differ — keep services on separate invoice lines."
+    ]
+  },
+  {
+    "slug": "education-services",
+    "name": "Education Services",
+    "hsn": "9992",
+    "sac": "9992",
+    "gstRate": 18,
+    "description": "GST rate for Education Services — 18% under HSN/SAC 9992",
+    "notes": [
+      "Educational services by recognised institutions are generally exempt. Coaching, tuitions and private training usually attract 18% — the distinction depends on provider type."
+    ]
+  },
+  {
+    "slug": "consulting",
+    "name": "Consulting",
+    "hsn": "9983",
+    "sac": "9983",
+    "gstRate": 18,
+    "description": "GST rate for Consulting — 18% under HSN/SAC 9983",
+    "notes": [
+      "Consulting and professional services attract 18% GST under SAC 9983. Export of consulting to foreign clients may be zero-rated — verify place-of-supply."
+    ]
+  },
+  {
+    "slug": "handmade-crafts",
+    "name": "Handmade Crafts",
+    "hsn": "",
+    "sac": "9988",
+    "gstRate": 5,
+    "metaTitle": "Handmade Crafts GST Rate 5% — SAC 9988 & Invoice Format",
+    "metaDescription": "Handmade crafts attract 5% GST under SAC 9988. Check HSN/SAC code, CGST/SGST split and download a ready invoice format — free GST calculator inside.",
+    "description": "GST rate for Handmade Crafts — 5% under HSN/SAC applicable code",
+    "notes": [
+      "Handmade crafts generally attract 5% GST under concessional rates for handicrafts. Keep proof of artisan origin if claiming the lower rate — verification may be required."
+    ]
+  },
+  {
+    "slug": "organic-food",
+    "name": "Organic Food",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 0,
+    "description": "GST rate for Organic Food — 0% under HSN/SAC applicable code",
+    "notes": [
+      "Organic food products follow the same GST rates as conventional food — the organic label does not change the tax rate. Most packaged foods attract 5% or 12%."
+    ]
+  },
+  {
+    "slug": "spices",
+    "name": "Spices",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 5,
+    "description": "GST rate for Spices — 5% under HSN/SAC applicable code",
+    "notes": [
+      "Spices and masala blends generally attract 5% GST under HSN 09/21. Whole spices vs ground/powdered may have different classifications — verify per product form."
+    ]
+  },
+  {
+    "slug": "tea-coffee",
+    "name": "Tea Coffee",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 5,
+    "description": "GST rate for Tea Coffee — 5% under HSN/SAC applicable code",
+    "notes": [
+      "Tea and coffee attract 5% GST under HSN 09. Flavoured/packed variants may attract 12% or 18% — check whether your product is plain or processed/flavoured."
+    ]
+  },
+  {
+    "slug": "cotton-fabrics",
+    "name": "Cotton Fabrics",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 5,
+    "description": "GST rate for Cotton Fabrics — 5% under HSN/SAC applicable code",
+    "notes": [
+      "Cotton fabrics attract 5% GST under HSN 52/61. Garments made from cotton attract 5% up to Rs.1000 per piece and 12% above — fabric and garment rates differ."
+    ]
+  },
+  {
+    "slug": "silk-sarees",
+    "name": "Silk Sarees",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 5,
+    "description": "GST rate for Silk Sarees — 5% under HSN/SAC applicable code",
+    "notes": [
+      "Silk sarees attract 5% GST as textiles under HSN 50/62. Silk yarn and fabric may have different rates — verify the exact product classification."
+    ]
+  },
+  {
+    "slug": "leather-goods",
+    "name": "Leather Goods",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Leather Goods — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Leather goods (bags, belts, wallets) generally attract 12% or 18% GST depending on the specific item and whether it is footwear-adjacent. Verify HSN per product."
+    ]
+  },
+  {
+    "slug": "sports-goods",
+    "name": "Sports Goods",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Sports Goods — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Sports goods attract 18% GST under HSN 95 for most equipment. Some fitness equipment may attract 12% — verify per item type."
+    ]
+  },
+  {
+    "slug": "school-bags",
+    "name": "School Bags",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for School Bags — 18% under HSN/SAC applicable code",
+    "notes": [
+      "School bags attract 18% GST under HSN 42 for most varieties. Check whether your product is canvas, leather or synthetic — rates may vary by material."
+    ]
+  },
+  {
+    "slug": "leather-footwear",
+    "name": "Leather Footwear",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Leather Footwear — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Leather footwear under Rs.500 pair attracts 5% GST; at Rs.500 and above, 18%. The price threshold determines the rate — invoice pair price correctly."
+    ]
+  },
+  {
+    "slug": "watches",
+    "name": "Watches",
+    "hsn": "9101",
+    "sac": "9101",
+    "gstRate": 18,
+    "description": "GST rate for Watches — 18% under HSN/SAC 9101",
+    "notes": [
+      "Watches and clocks attract 18% GST under HSN 91. Smartwatches may be classified differently — verify whether your product is a timepiece or electronic device."
+    ]
+  },
+  {
+    "slug": "spectacles",
+    "name": "Spectacles",
+    "hsn": "9003",
+    "sac": "9003",
+    "gstRate": 12,
+    "description": "GST rate for Spectacles — 12% under HSN/SAC 9003",
+    "notes": [
+      "Spectacles and sunglasses attract 12% GST under HSN 90 for most frames. Lenses may have different treatment — check whether you bill frames and lenses separately."
+    ]
+  },
+  {
+    "slug": "optical-frames",
+    "name": "Optical Frames",
+    "hsn": "9003",
+    "sac": "9003",
+    "gstRate": 12,
+    "description": "GST rate for Optical Frames — 12% under HSN/SAC 9003",
+    "notes": [
+      "Optical frames attract 12% GST under HSN 90. Prescription lenses may attract a different rate — verify lens classification separately."
+    ]
+  },
+  {
+    "slug": "skincare",
+    "name": "Skincare",
+    "hsn": "3304",
+    "sac": "3304",
+    "gstRate": 18,
+    "description": "GST rate for Skincare — 18% under HSN/SAC 3304",
+    "notes": [
+      "Skincare products (creams, serums, cleansers) attract 18% GST under HSN 33. This includes cosmetics and personal care — separate from salon services."
+    ]
+  },
+  {
+    "slug": "hair-care",
+    "name": "Hair Care",
+    "hsn": "3305",
+    "sac": "3305",
+    "gstRate": 18,
+    "description": "GST rate for Hair Care — 18% under HSN/SAC 3305",
+    "notes": [
+      "Hair care products (shampoos, conditioners, oils) attract 18% GST under HSN 33/34. Some Ayurvedic preparations may attract different rates — verify formulation."
+    ]
+  },
+  {
+    "slug": "baby-products",
+    "name": "Baby Products",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "metaTitle": "Baby Products GST Rate 18% — HSN/SAC Code & Invoice Format",
+    "metaDescription": "Baby products attract 18% GST. Find the correct HSN/SAC code, CGST/SGST/IGST split and download a ready invoice format — free GST calculator inside.",
+    "description": "GST rate for Baby Products — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Baby products span multiple chapters: food (19), diapers (48/9619), clothing (61/62), toys (95). Rates vary by product type — bill each category correctly."
+    ]
+  },
+  {
+    "slug": "diapers",
+    "name": "Diapers",
+    "hsn": "9619 00 30/40/90",
+    "sac": "9619 00 30/40/90",
+    "gstRate": 5,
+    "description": "GST rate for Diapers — 5% under HSN 9619 00 30/40/90 (from 22 Sep 2025)",
+    "notes": [
+      "Diapers, napkin liners and clinical diapers attract 5% GST under HSN 9619 00 30/40/90, reduced from 12% effective 22 September 2025 (Notification 9/2025-CT(R), Schedule I S.No.507). Sanitary pads and tampons (9619 00 10/20) are nil-rated. Cloth/reusable nappies may classify differently — verify your specific product."
+    ]
+  },
+  {
+    "slug": "pet-food",
+    "name": "Pet Food",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 5,
+    "description": "GST rate for Pet Food — 5% under HSN/SAC applicable code",
+    "metaTitle": "Pet Food GST Rate 5% — HSN Code & Invoice Format 2026",
+    "metaDescription": "Pet food GST rate is 5%. Find the right HSN chapter, SAC/HSN code and a ready-made invoice format. Free GST calculator for pet shops and suppliers.",
+    "notes": [
+      "Most packaged pet food attracts 5% GST under Chapter 23, but some pet care products fall under different chapters. Bill accessories separately if HSN differs."
+    ]
+  },
+  {
+    "slug": "pet-supplies",
+    "name": "Pet Supplies",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Pet Supplies — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Pet supplies (toys, grooming tools, accessories) attract 18% GST under their respective HSN chapters. Pet food is 5% — bill food and accessories separately."
+    ]
+  },
+  {
+    "slug": "home-appliances",
+    "name": "Home Appliances",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Home Appliances — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Home appliances attract 18% GST. Installation billed separately may use a different SAC rate — split invoice lines if applicable."
+    ]
+  },
+  {
+    "slug": "air-conditioners",
+    "name": "Air Conditioners",
+    "hsn": "8415",
+    "sac": "8415",
+    "gstRate": 18,
+    "description": "GST rate for Air Conditioners — 18% under HSN/SAC 8415",
+    "notes": [
+      "Air conditioners attract 18% GST under HSN 8415, effective 22 September 2025 per GST Council Notification 9/2025-CT(R) (reduced from 28%). Inverter/split/window variants share the same rate — installation services billed separately may use a different SAC."
+    ]
+  },
+  {
+    "slug": "refrigerators",
+    "name": "Refrigerators",
+    "hsn": "8418",
+    "sac": "8418",
+    "gstRate": 18,
+    "description": "GST rate for Refrigerators — 18% under HSN/SAC 8418",
+    "notes": [
+      "Refrigerators attract 18% GST under HSN 8418. Commercial vs domestic variants share the same rate — verify capacity classification if applicable."
+    ]
+  },
+  {
+    "slug": "washing-machines",
+    "name": "Washing Machines",
+    "hsn": "8450",
+    "sac": "8450",
+    "gstRate": 18,
+    "description": "GST rate for Washing Machines — 18% under HSN/SAC 8450",
+    "notes": [
+      "Washing machines attract 18% GST under HSN 8450. Semi-automatic vs fully-automatic share the same rate — laundry services billed separately differ."
+    ]
+  },
+  {
+    "slug": "televisions",
+    "name": "Televisions",
+    "hsn": "8528",
+    "sac": "8528",
+    "gstRate": 18,
+    "description": "GST rate for Televisions — 18% under HSN/SAC 8528",
+    "notes": [
+      "Televisions attract 18% GST under HSN 8528. Smart TVs with internet features may be classified as electronic devices — same rate applies."
+    ]
+  },
+  {
+    "slug": "mobile-accessories",
+    "name": "Mobile Accessories",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Mobile Accessories — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Mobile accessories (covers, chargers, cables) generally attract 18% GST — verify sub-heading for your specific type."
+    ]
+  },
+  {
+    "slug": "chargers",
+    "name": "Chargers",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Chargers — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Phone chargers and adapters attract 18% GST under HSN 8504. Power banks and charging cables follow the same chapter — verify sub-heading for your type."
+    ]
+  },
+  {
+    "slug": "earphones",
+    "name": "Earphones",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Earphones — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Earphones and headphones attract 18% GST under HSN 8518. Wired vs wireless share the same rate — verify if your product includes additional features."
+    ]
+  },
+  {
+    "slug": "cameras",
+    "name": "Cameras",
+    "hsn": "8525",
+    "sac": "8525",
+    "gstRate": 18,
+    "description": "GST rate for Cameras — 18% under HSN/SAC 8525",
+    "notes": [
+      "Cameras (DSLR, mirrorless, action) attract 18% GST under HSN 8525. Accessories like lenses, tripods may have different rates — bill separately if classification differs."
+    ]
+  },
+  {
+    "slug": "drone",
+    "name": "Drone",
+    "hsn": "8806",
+    "sac": "8806",
+    "gstRate": 18,
+    "description": "GST rate for Drone — 18% under HSN/SAC 8806",
+    "notes": [
+      "Drones attract 18% GST under HSN 8806/8525 depending on classification. Verify whether your product is classified as aircraft or electronic device."
+    ]
+  },
+  {
+    "slug": "gym-equipment",
+    "name": "Gym Equipment",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Gym Equipment — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Gym and fitness equipment generally attracts 18% GST under HSN 9506/8479. Yoga mats and small accessories may differ — verify per item."
+    ]
+  },
+  {
+    "slug": "sports-shoes",
+    "name": "Sports Shoes",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Sports Shoes — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Sports shoes attract 18% GST under HSN 6402/6403 for most varieties. Price thresholds may apply for certain categories — verify current rules."
+    ]
+  },
+  {
+    "slug": "cycles",
+    "name": "Cycles",
+    "hsn": "8712",
+    "sac": "8712",
+    "gstRate": 12,
+    "description": "GST rate for Cycles — 12% under HSN/SAC 8712",
+    "notes": [
+      "Bicycles and cycles attract 12% GST under HSN 8712. Electric cycles (e-bikes) may attract 18% — the distinction depends on motor classification."
+    ]
+  },
+  {
+    "slug": "motorcycles",
+    "name": "Motorcycles",
+    "hsn": "8711",
+    "sac": "8711",
+    "gstRate": 28,
+    "description": "GST rate for Motorcycles — 28% under HSN/SAC 8711",
+    "notes": [
+      "Motorcycles and scooters attract 28% GST under HSN 8711 for most models. This is one of the highest GST rates — verify current rate as it has been amended."
+    ]
+  },
+  {
+    "slug": "car-accessories",
+    "name": "Car Accessories",
+    "hsn": "3926/4202/6304",
+    "sac": "3926/4202/6304",
+    "gstRate": 18,
+    "description": "GST rate for Car Accessories — typically 18% under HSN 3926/4202/6304; vehicle parts under HSN 8708 attract 28%",
+    "notes": [
+      "General car accessories — seat covers, floor mats, phone holders, exterior accessories — generally attract 18% GST under HSN 3926 (plastic articles), 4202 (trunks/cases) or 6304 (textile articles). Genuine motor-vehicle parts and accessories classifiable under HSN 8708 attract 28%. Classification depends on the specific product — verify HSN before billing."
+    ]
+  },
+  {
+    "slug": "car-parts",
+    "name": "Car Parts",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 28,
+    "description": "GST rate for Car Parts — 28% under HSN/SAC applicable code",
+    "notes": [
+      "Car parts and components generally attract 28% GST under HSN 8708 for most automotive parts. This is among the highest rates — verify specific part classification."
+    ]
+  },
+  {
+    "slug": "bicycle-parts",
+    "name": "Bicycle Parts",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 12,
+    "description": "GST rate for Bicycle Parts — 12% under HSN/SAC applicable code",
+    "notes": [
+      "Bicycle parts and components generally attract 12% or 18% GST depending on the specific part and material. Verify HSN per component."
+    ]
+  },
+  {
+    "slug": "packaging-materials",
+    "name": "Packaging Materials",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Packaging Materials — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Packaging materials (boxes, films, labels) generally attract 18% GST under HSN 48/39/48. Corrugated boxes may attract 18% — verify paper vs plastic classification."
+    ]
+  },
+  {
+    "slug": "printing-services",
+    "name": "Printing Services",
+    "hsn": "9989",
+    "sac": "9989",
+    "gstRate": 18,
+    "description": "GST rate for Printing Services — 18% under HSN/SAC 9989",
+    "notes": [
+      "Printing services attract 18% GST under SAC 9989/9988 depending on job-work vs direct service. Printed books may be exempt — distinguish content type."
+    ]
+  },
+  {
+    "slug": "photography-services",
+    "name": "Photography Services",
+    "hsn": "9985",
+    "sac": "9985",
+    "gstRate": 18,
+    "description": "GST rate for Photography Services — 18% under HSN/SAC 9985",
+    "notes": [
+      "Photography services attract 18% GST under SAC 9971. Sale of prints may be treated as goods — distinguish service vs product."
+    ]
+  },
+  {
+    "slug": "event-management",
+    "name": "Event Management",
+    "hsn": "9985",
+    "sac": "9985",
+    "gstRate": 18,
+    "description": "GST rate for Event Management — 18% under HSN/SAC 9985",
+    "notes": [
+      "Event management services attract 18% GST under SAC 9985. Pure venue rental may differ — check service vs property rental treatment."
+    ]
+  },
+  {
+    "slug": "beauty-services",
+    "name": "Beauty Services",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Beauty Services — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Beauty and personal grooming services attract 18% GST under SAC 9996 with no concessional band."
+    ]
+  },
+  {
+    "slug": "salon-services",
+    "name": "Salon Services",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Salon Services — 18% under HSN/SAC applicable code",
+    "notes": [
+      "Salon and beauty services attract 18% GST under SAC 9996. This includes hair cutting, styling, and grooming — separate from product sales."
+    ]
+  },
+  {
+    "slug": "spa-services",
+    "name": "Spa Services",
+    "hsn": "",
+    "sac": "",
+    "gstRate": 18,
+    "description": "GST rate for Spa Services — 18% under HSN/SAC applicable code",
+    "metaTitle": "Spa Services GST Rate 18% — SAC Code, Free Invoice Format (2026)",
+    "metaDescription": "Spa and wellness services attract 18% GST. Find the correct SAC code, CGST/SGST/IGST split, download a free GST invoice format — bill in 2 minutes.",
+    "notes": [
+      "Spa, salon and wellness services attract 18% GST under SAC 9996. Product sales at the same counter attract their own goods rate — split lines."
+    ]
+  }
+]
+;
+const q=document.getElementById("q"),list=document.getElementById("list");
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",""":"&quot;"}[c]))}
+function render(){
+  const s=q.value.trim().toLowerCase();
+  if(!s){list.innerHTML="<p class=empty>Type a product name, HSN or SAC code to search.</p>";return}
+  const res=PRODUCTS.filter(p=>(p.name||"").toLowerCase().includes(s)||(p.hsn||"").includes(s)||(p.sac||"").includes(s)||(String(p.gstRate)===s));
+  if(!res.length){list.innerHTML="<p class=empty>No match for &quot;"+esc(q.value)+"&quot;. Try a product name, HSN or SAC code.</p>";return}
+  list.innerHTML=res.slice(0,30).map(p=>{
+    const code=(p.sac&&p.sac!==p.hsn)?"SAC "+p.sac:"HSN "+(p.hsn||"—");
+    return "<div class="item"><span class="nm">"+esc(p.name)+"</span><span class="code">"+code+" · "+p.gstRate+"% GST</span></div>";
+  }).join("");
+}
+q.addEventListener("input",render);
+render();
+</script>
+</body>
+</html>
