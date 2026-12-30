@@ -848,7 +848,7 @@ const PRODUCTS=[
 ]
 ;
 const q=document.getElementById("q"),list=document.getElementById("list");
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",""":"&quot;"}[c]))}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]))}
 function render(){
   const s=q.value.trim().toLowerCase();
   if(!s){list.innerHTML="<p class=empty>Type a product name, HSN or SAC code to search.</p>";return}
@@ -856,7 +856,7 @@ function render(){
   if(!res.length){list.innerHTML="<p class=empty>No match for &quot;"+esc(q.value)+"&quot;. Try a product name, HSN or SAC code.</p>";return}
   list.innerHTML=res.slice(0,30).map(p=>{
     const code=(p.sac&&p.sac!==p.hsn)?"SAC "+p.sac:"HSN "+(p.hsn||"—");
-    return "<div class="item"><span class="nm">"+esc(p.name)+"</span><span class="code">"+code+" · "+p.gstRate+"% GST</span></div>";
+    return '<div class="item"><span class="nm">'+esc(p.name)+'</span><span class="code">'+code+' · '+p.gstRate+'% GST</span></div>';
   }).join("");
 }
 q.addEventListener("input",render);
