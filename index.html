@@ -26,6 +26,8 @@ footer a{color:#2563eb}
 <p><strong>KarobarSaathi</strong> — <a href="https://karobarsaathi.co.in">karobarsaathi.co.in</a></p>
 <p>Reference data only — verify HSN/SAC classification and GST rate with current CBIC notifications before filing.</p>
 </footer>
+<style>#ks-hist{margin-top:1rem}#ks-hist .hitem{background:#fff;border:1px solid #e5e5e5;border-radius:8px;padding:.6rem .8rem;margin-top:.4rem;font-size:.85rem;display:flex;justify-content:space-between;gap:1rem}#ks-hist button{background:none;border:0;color:#7c3aed;cursor:pointer;font-size:.8rem}</style>
+<div id="ks-premium" style="margin-top:1.5rem"></div><div id="ks-hist" style="display:none"></div>
 <script>
 const PRODUCTS=[
   {
@@ -861,6 +863,23 @@ function render(){
 }
 q.addEventListener("input",render);
 render();
+</script>
+<script src="ks-premium.js"></script>
+<script>
+
+KSPremium.mount('hsn-finder','ks-premium',{features:['Saved code lists','Bulk lookup','Printable report'],onChange:function(s){document.getElementById('ks-hist').style.display=s==='premium'?'block':'none';if(s==='premium')renderPrem()}});
+function saved(){try{return JSON.parse(localStorage.getItem('ks_saved_hsn')||'[]')}catch(e){return[]}}
+function renderPrem(){var el=document.getElementById('ks-hist');var sv=saved();
+ el.innerHTML='<h3 style="margin:.5rem 0">Premium tools</h3>'+
+ '<div style="margin-bottom:.6rem"><label style="font-size:.85rem;font-weight:600">Bulk lookup — paste terms separated by commas</label><textarea id="ks-bulk" rows="2" style="width:100%;margin-top:.3rem;padding:.5rem;border:1px solid #ccc;border-radius:8px;box-sizing:border-box"></textarea><button onclick="ksBulk()" style="margin-top:.4rem;padding:.5rem 1rem;background:#7c3aed;color:#fff;border:0;border-radius:8px;cursor:pointer;font-size:.85rem">Look up all</button><div id="ks-bulkout"></div></div>'+
+ '<h4 style="margin:.5rem 0">Saved codes ('+sv.length+')</h4>'+(sv.length?sv.map(function(c,i){return '<div class="hitem"><span>'+c+'</span><button onclick="ksUnsave('+i+')">remove</button></div>'}).join(''):'<p style="color:#888;font-size:.85rem">Star codes from results to save them here.</p>')+
+ '<button onclick="window.print()" style="margin-top:.6rem;padding:.5rem 1rem;background:#7c3aed;color:#fff;border:0;border-radius:8px;cursor:pointer">Print / Save as PDF</button>';}
+window.ksBulk=function(){var terms=document.getElementById('ks-bulk').value.split(',').map(function(s){return s.trim().toLowerCase()}).filter(Boolean);var out=document.getElementById('ks-bulkout');var html='';terms.forEach(function(t){var res=PRODUCTS.filter(function(p){return (p.name||'').toLowerCase().includes(t)||(p.hsn||'').includes(t)||(p.sac||'').includes(t)}).slice(0,5);html+='<p style="font-size:.85rem;margin:.4rem 0"><b>'+t+'</b>: '+(res.length?res.map(function(p){return esc(p.name)+' ('+(p.sac&&p.sac!==p.hsn?'SAC '+p.sac:'HSN '+(p.hsn||'—'))+' '+p.gstRate+'%)'}).join('; '):'no match')+'</p>'});out.innerHTML=html;};
+window.ksUnsave=function(i){var s=saved();s.splice(i,1);localStorage.setItem('ks_saved_hsn',JSON.stringify(s));renderPrem()};
+var _render=render;
+render=function(){_render();if(KSPremium.active('hsn-finder'))decorate()};
+function decorate(){var items=document.querySelectorAll('#list .item');items.forEach(function(it){if(it.querySelector('.ks-save'))return;var nm=it.querySelector('.nm').textContent;var btn=document.createElement('button');btn.className='ks-save';btn.textContent='☆ save';btn.style.cssText='background:none;border:0;color:#7c3aed;cursor:pointer;font-size:.8rem';btn.onclick=function(){var s=saved();if(s.indexOf(nm)<0){s.push(nm);localStorage.setItem('ks_saved_hsn',JSON.stringify(s))}btn.textContent='★ saved';};it.appendChild(btn);});}
+
 </script>
 </body>
 </html>
