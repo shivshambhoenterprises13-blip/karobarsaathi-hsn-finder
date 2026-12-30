@@ -881,5 +881,12 @@ render=function(){_render();if(KSPremium.active('hsn-finder'))decorate()};
 function decorate(){var items=document.querySelectorAll('#list .item');items.forEach(function(it){if(it.querySelector('.ks-save'))return;var nm=it.querySelector('.nm').textContent;var btn=document.createElement('button');btn.className='ks-save';btn.textContent='☆ save';btn.style.cssText='background:none;border:0;color:#7c3aed;cursor:pointer;font-size:.8rem';btn.onclick=function(){var s=saved();if(s.indexOf(nm)<0){s.push(nm);localStorage.setItem('ks_saved_hsn',JSON.stringify(s))}btn.textContent='★ saved';};it.appendChild(btn);});}
 
 </script>
+<footer class="ks-footer" style="margin-top:1.5rem;padding:.9rem 1.1rem;background:#F5F8FC;border:1px solid #dbe4f0;border-radius:12px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;">
+<p style="margin:0 0 .3rem;font-size:.85rem;color:#334155;"><strong style="color:#176B78;">KarobarSaathi</strong> — free business tools for Indian SMEs.</p>
+<p style="margin:0;font-size:.8rem;line-height:1.6;">
+<a href="https://karobarsaathi.co.in/" style="color:#176B78;text-decoration:none;font-weight:600;" rel="noopener">karobarsaathi.co.in</a>
+&nbsp;·&nbsp;<a href="https://karobarsaathi.co.in/tools" style="color:#176B78;" rel="noopener">Explore All Free Tools</a>
+&nbsp;·&nbsp;<a href="https://karobarsaathi.co.in/tools" style="color:#176B78;" rel="noopener">More Business Tools by KarobarSaathi</a>
+</p></footer>
 </body>
 </html>
